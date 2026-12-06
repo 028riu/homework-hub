@@ -1,0 +1,27 @@
+name: MYON automatic refund
+
+on:
+  schedule:
+    # 00:05 Vietnam time (UTC+7). GitHub may start scheduled jobs a little late.
+    - cron: "5 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refund-expired-bookings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Firebase Admin SDK
+        run: npm install --no-save firebase-admin@13.5.0
+      - name: Refund expired MYON bookings
+        env:
+          MYON_FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.MYON_FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/myon-auto-refund.cjs
