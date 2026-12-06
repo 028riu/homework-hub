@@ -1,0 +1,8 @@
+{
+  "name": "homework-hub-myon-jobs",
+  "private": true,
+  "description": "Scheduled maintenance jobs for Homework Hub MYON",
+  "scripts": {
+    "myon:auto-refund": "node scripts/myon-auto-refund.cjs"
+  }
+}
