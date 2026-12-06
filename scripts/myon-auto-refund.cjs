@@ -32,8 +32,14 @@ async function refundOne(snapshot, today) {
     if (!currentSnap.exists) return false;
     const current = currentSnap.data();
 
-    // Chỉ hoàn trả yêu cầu vẫn đang chờ sau khi ngày đặt đã kết thúc ở Việt Nam.
-    if (current.status !== "queued" || !current.dateKey || current.dateKey >= today) return false;
+    // Sau 00:00 giờ Việt Nam, hoàn trả mọi yêu cầu của ngày trước đó
+    // nếu Admin chưa chuyển sang "reading" hoặc xác nhận "done".
+    // Giao dịch có tính lặp an toàn: "refunded" không bao giờ bị hoàn lần hai.
+    if (
+      !current.dateKey ||
+      current.dateKey >= today ||
+      ["reading", "done", "refunded"].includes(current.status)
+    ) return false;
 
     const daySnap = await tx.get(dayRef);
     const userDaySnap = await tx.get(userDayRef);
@@ -76,11 +82,17 @@ async function refundOne(snapshot, today) {
 
 async function main() {
   const today = vietnamDateKey();
-  const all = await db.collection("myon_bookings").where("status", "==", "queued").get();
+  // Đọc toàn bộ để không bỏ sót trạng thái cũ/khác "queued".
+  // refundOne kiểm tra lại trạng thái bên trong transaction để tránh race condition.
+  const all = await db.collection("myon_bookings").get();
   let refunded = 0;
   for (const snapshot of all.docs) {
     const data = snapshot.data();
-    if (!data.dateKey || data.dateKey >= today) continue;
+    if (
+      !data.dateKey ||
+      data.dateKey >= today ||
+      ["reading", "done", "refunded"].includes(data.status)
+    ) continue;
     if (await refundOne(snapshot, today)) refunded += 1;
   }
   console.log(`MYON auto-refund completed for ${today} (Asia/Ho_Chi_Minh): ${refunded} booking(s) refunded.`);
