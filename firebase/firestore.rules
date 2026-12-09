@@ -151,12 +151,12 @@ service cloud.firestore {
     }
     match /myon_user_day_counts/{id} {
       allow read: if admin() || (signed() && (id.matches("^" + request.auth.uid + "_.*$") || resource.data.uid == request.auth.uid));
-      allow create: if signed() && request.resource.data.uid == request.auth.uid
+      allow create: if admin() || (signed() && request.resource.data.uid == request.auth.uid
         && id == request.auth.uid + "_" + request.resource.data.dateKey
         && request.resource.data.lastBookingId is string
         && getAfter(/databases/$(database)/documents/myon_bookings/$(request.resource.data.lastBookingId)).data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/myon_bookings/$(request.resource.data.lastBookingId)).data.dateKey == request.resource.data.dateKey
-        && getAfter(/databases/$(database)/documents/myon_bookings/$(request.resource.data.lastBookingId)).data.status == "queued";
+        && getAfter(/databases/$(database)/documents/myon_bookings/$(request.resource.data.lastBookingId)).data.status == "queued");
       allow update: if false;
       allow delete: if admin();
     }
