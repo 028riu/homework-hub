@@ -32,11 +32,19 @@ async function refundOne(snapshot, today) {
     if (!currentSnap.exists) return false;
     const current = currentSnap.data();
 
-    // Chỉ hoàn trả yêu cầu vẫn đang chờ sau khi ngày đặt đã kết thúc ở Việt Nam.
-    if (current.status !== "queued" || !current.dateKey || current.dateKey >= today) return false;
+    // Sau 00:00 giờ Việt Nam, hoàn trả mọi yêu cầu của ngày trước đó
+    // nếu Admin chưa chuyển sang "reading" hoặc xác nhận "done".
+    // Giao dịch có tính lặp an toàn: "refunded" không bao giờ bị hoàn lần hai.
+    if (
+      !current.dateKey ||
+      current.dateKey >= today ||
+      ["reading", "done", "refunded"].includes(current.status)
+    ) return false;
 
-    const daySnap = await tx.get(dayRef);
-    const userDaySnap = await tx.get(userDayRef);
+    // Bill thủ công không chiếm suất thì không được trừ bộ đếm của lịch thật.
+    const occupiesSlot = current.occupiesSlot !== false;
+    const daySnap = occupiesSlot ? await tx.get(dayRef) : null;
+    const userDaySnap = occupiesSlot ? await tx.get(userDayRef) : null;
     const weekSnap = current.type === "free" ? await tx.get(weekRef) : null;
 
     const paymentStatus = current.type === "paid"
@@ -50,8 +58,8 @@ async function refundOne(snapshot, today) {
       updatedBy: "MYON auto-refund"
     });
 
-    if (userDaySnap.exists) tx.delete(userDayRef);
-    if (daySnap.exists) {
+    if (userDaySnap && userDaySnap.exists) tx.delete(userDayRef);
+    if (daySnap && daySnap.exists) {
       tx.set(dayRef, {
         count: Math.max(0, Number(daySnap.data().count || 0) - 1),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
@@ -76,11 +84,17 @@ async function refundOne(snapshot, today) {
 
 async function main() {
   const today = vietnamDateKey();
-  const all = await db.collection("myon_bookings").where("status", "==", "queued").get();
+  // Đọc toàn bộ để không bỏ sót trạng thái cũ/khác "queued".
+  // refundOne kiểm tra lại trạng thái bên trong transaction để tránh race condition.
+  const all = await db.collection("myon_bookings").get();
   let refunded = 0;
   for (const snapshot of all.docs) {
     const data = snapshot.data();
-    if (!data.dateKey || data.dateKey >= today) continue;
+    if (
+      !data.dateKey ||
+      data.dateKey >= today ||
+      ["reading", "done", "refunded"].includes(data.status)
+    ) continue;
     if (await refundOne(snapshot, today)) refunded += 1;
   }
   console.log(`MYON auto-refund completed for ${today} (Asia/Ho_Chi_Minh): ${refunded} booking(s) refunded.`);
