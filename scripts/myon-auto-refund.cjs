@@ -41,8 +41,10 @@ async function refundOne(snapshot, today) {
       ["reading", "done", "refunded"].includes(current.status)
     ) return false;
 
-    const daySnap = await tx.get(dayRef);
-    const userDaySnap = await tx.get(userDayRef);
+    // Bill thủ công không chiếm suất thì không được trừ bộ đếm của lịch thật.
+    const occupiesSlot = current.occupiesSlot !== false;
+    const daySnap = occupiesSlot ? await tx.get(dayRef) : null;
+    const userDaySnap = occupiesSlot ? await tx.get(userDayRef) : null;
     const weekSnap = current.type === "free" ? await tx.get(weekRef) : null;
 
     const paymentStatus = current.type === "paid"
@@ -56,8 +58,8 @@ async function refundOne(snapshot, today) {
       updatedBy: "MYON auto-refund"
     });
 
-    if (userDaySnap.exists) tx.delete(userDayRef);
-    if (daySnap.exists) {
+    if (userDaySnap && userDaySnap.exists) tx.delete(userDayRef);
+    if (daySnap && daySnap.exists) {
       tx.set(dayRef, {
         count: Math.max(0, Number(daySnap.data().count || 0) - 1),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
