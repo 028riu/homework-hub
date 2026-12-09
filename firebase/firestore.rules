@@ -77,7 +77,7 @@ service cloud.firestore {
     }
     match /myon_bookings/{id} {
       allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
-      allow create: if signed()
+      allow create: if admin() || (signed()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(["uid","email","studentName","vsCode","type","dateKey","weekKey","amount","minutes","status","paymentStatus","createdAt","updatedAt"])
         && request.resource.data.keys().hasAll(["uid","studentName","vsCode","type","dateKey","weekKey","amount","minutes","status","paymentStatus","createdAt","updatedAt"])
@@ -98,7 +98,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/myon_day_counts/$(request.resource.data.dateKey + "_" + request.resource.data.type)).data.lastBookingId == id
         && getAfter(/databases/$(database)/documents/myon_user_day_counts/$(request.auth.uid + "_" + request.resource.data.dateKey)).data.lastBookingId == id
         && (!exists(/databases/$(database)/documents/myon_date_settings/$(request.resource.data.dateKey)) || get(/databases/$(database)/documents/myon_date_settings/$(request.resource.data.dateKey)).data.active != false)
-        && (request.resource.data.type == "paid" || getAfter(/databases/$(database)/documents/myon_week_counts/$(request.auth.uid + "_" + request.resource.data.weekKey)).data.lastBookingId == id);
+        && (request.resource.data.type == "paid" || getAfter(/databases/$(database)/documents/myon_week_counts/$(request.auth.uid + "_" + request.resource.data.weekKey)).data.lastBookingId == id));
       allow update, delete: if admin();
     }
     match /myon_day_counts/{id} {
